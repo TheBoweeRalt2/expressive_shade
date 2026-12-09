@@ -24,7 +24,10 @@ class PermissionsChannelHandler(private val context: Context) : MethodChannel.Me
                     "notification" to isNotificationListenerGranted(),
                     "writeSettings" to isWriteSettingsGranted(),
                     "dndPolicy" to isDndPolicyGranted(),
-                    "writeSecureSettings" to isWriteSecureSettingsGranted()
+                    "writeSecureSettings" to isWriteSecureSettingsGranted(),
+                    "nearbyDevices" to isNearbyDevicesGranted(),
+                    "phoneState" to isPhoneStateGranted(),
+                    "camera" to isCameraGranted()
                 )
             )
             "requestOverlayPermission" -> SettingsLauncher.startFirst(
@@ -87,4 +90,16 @@ class PermissionsChannelHandler(private val context: Context) : MethodChannel.Me
     private fun isWriteSecureSettingsGranted(): Boolean {
         return context.checkCallingOrSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == PackageManager.PERMISSION_GRANTED
     }
+
+    private fun isNearbyDevicesGranted(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+
+    private fun isPhoneStateGranted(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+            context.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+
+    private fun isCameraGranted(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+            context.checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 }
