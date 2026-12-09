@@ -359,46 +359,6 @@ class ServiceTab extends StatelessWidget {
         ),
         const SizedBox(height: 12),
 
-        // 6. Accessibility Trigger Ball Toggle
-        _buildSettingToggleItem(
-          icon: Icons.touch_app_rounded,
-          title: 'Accessibility Floating Edge Ball',
-          description: 'Adds a small draggable ball to the edge of the screen that directly and smoothly expands the shade when tapped.',
-          badge: 'Accessibility',
-          isEnabled: state.isTriggerBallEnabled,
-          onChanged: (val) {
-            HapticFeedback.mediumImpact();
-            if (val && !isAccessibility && !isOverlay) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Please enable Accessibility Gesture Service or Overlay permission first so the ball can appear over apps.',
-                    style: state.selectedFont.textStyleBuilder(color: Colors.white),
-                  ),
-                  backgroundColor: colors.surface,
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  action: SnackBarAction(
-                    label: 'Grant',
-                    textColor: colors.activePill,
-                    onPressed: () {
-                      if (!isAccessibility) {
-                        SystemPermissionsService.requestAccessibilityPermission();
-                      } else {
-                        SystemPermissionsService.requestOverlayPermission();
-                      }
-                    },
-                  ),
-                ),
-              );
-            }
-            state.setTriggerBallEnabled(val);
-          },
-          state: state,
-          colors: colors,
-        ),
-        const SizedBox(height: 24),
-
         // Action Buttons: Refresh & App Info
         Row(
           mainAxisAlignment: MainAxisAlignment.center,

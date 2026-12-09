@@ -45,7 +45,7 @@ class ExpressiveShadeApp extends StatelessWidget {
           },
           builder: (context, themeData, _) {
             return MaterialApp(
-              title: 'ExpressiveShade',
+              title: 'ExpressiveShade Debug',
               debugShowCheckedModeBanner: false,
               theme: themeData,
               onGenerateRoute: (settings) {

@@ -10,7 +10,7 @@
 
 ## Overview
 
-**ExpressiveShade** reimagines custom notification panels for modern Android. Taking inspiration from Treydev's classic **Power Shade** (`com.treydev.pns`), ExpressiveShade lets users replace and customize their status bar pull-down shade without root—bringing the latest **Android 17** design architecture to any Android device.
+**ExpressiveShade** reimagines custom notification panels for modern Android. Taking inspiration from Treydev's classic **Power Shade** (`com.treydev.pns`), ExpressiveShade provides an app-owned, customizable notification-shade overlay without root. On supported devices, its Accessibility Service can detect the expanded SystemUI panel and dismiss it before showing the custom panel. Android still owns privileged SystemUI, so true system-level replacement and exact gesture interception are not guaranteed and may vary by firmware.
 
 ## Key Features & Vision
 

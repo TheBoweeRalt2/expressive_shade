@@ -39,9 +39,6 @@ class ExpressiveAccessibilityService : AccessibilityService() {
         if (isEnabled) {
             setupTopGestureTrigger()
         }
-        if (ServicePrefs.isTriggerBallEnabled(this)) {
-            setupTriggerBall()
-        }
     }
 
     fun setupTopGestureTrigger() {
@@ -271,8 +268,35 @@ class ExpressiveAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // No-op: Status bar pull-down is handled strictly by the status bar touch trigger view.
-        // Catching general SystemUI window state changes caused false triggers when scrolling in other apps.
+        if (!isEnabled || isOverlayShowing || event == null) return
+
+        // Some Android builds route the initial top-edge swipe to SystemUI before an
+        // accessibility overlay can consume it. Watch only SystemUI window-state changes
+        // that identify the expanded notification / Quick Settings panel. No window
+        // hierarchy or on-screen text is read.
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+
+        val packageName = event.packageName?.toString() ?: return
+        if (!packageName.startsWith("com.android.systemui")) return
+
+        val className = event.className?.toString()?.lowercase() ?: return
+        val isExpandedShade = className.contains("notificationshade") ||
+                className.contains("notificationpanel") ||
+                className.contains("quicksettings") ||
+                className.contains("qspanel")
+        if (!isExpandedShade) return
+
+        val now = System.currentTimeMillis()
+        if (now - lastTriggerTime < 900L) return
+        lastTriggerTime = now
+
+        // Let SystemUI finish its expand transition, then dismiss it and show our
+        // cached Flutter shade. The top-edge touch overlay remains the first path.
+        mainHandler.postDelayed({
+            if (!isEnabled || isOverlayShowing) return@postDelayed
+            performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+            deployCustomShade("quick_settings")
+        }, 90L)
     }
 
     fun deployCustomShade(target: String) {

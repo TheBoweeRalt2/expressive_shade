@@ -21,7 +21,6 @@ class ServiceChannelHandler(private val context: Context) : MethodChannel.Method
                 }
                 ExpressiveAccessibilityService.isEnabled = true
                 ExpressiveAccessibilityService.instance?.setupTopGestureTrigger()
-                ExpressiveAccessibilityService.instance?.setupTriggerBall()
                 result.success(true)
             }
             "stopOverlayService" -> {
@@ -36,19 +35,11 @@ class ServiceChannelHandler(private val context: Context) : MethodChannel.Method
             "isServiceRunning" -> result.success(ServicePrefs.isEnabled(context) && ExpressiveOverlayService.isRunning)
             "isTriggerBallEnabled" -> result.success(ServicePrefs.isTriggerBallEnabled(context))
             "setTriggerBallEnabled" -> {
-                val enabled = call.argument<Boolean>("enabled") ?: true
-                ServicePrefs.setTriggerBallEnabled(context, enabled)
-                if (enabled) {
-                    if (ExpressiveAccessibilityService.instance != null) {
-                        ExpressiveAccessibilityService.instance?.setupTriggerBall()
-                    } else if (ExpressiveOverlayService.instance != null) {
-                        ExpressiveOverlayService.instance?.setupTriggerBall()
-                    }
-                } else {
-                    ExpressiveAccessibilityService.instance?.removeTriggerBall()
-                    ExpressiveOverlayService.instance?.removeTriggerBall()
-                }
-                result.success(true)
+                // Floating shortcut deliberately disabled; the gesture service remains active.
+                ServicePrefs.setTriggerBallEnabled(context, false)
+                ExpressiveAccessibilityService.instance?.removeTriggerBall()
+                ExpressiveOverlayService.instance?.removeTriggerBall()
+                result.success(false)
             }
             "deployCustomShade" -> {
                 val target = call.argument<String>("target") ?: "quick_settings"

@@ -1,19 +1,43 @@
-name: ExpressiveShade APK Builder
+name: ExpressiveShade Debug APK
 
 on:
   workflow_dispatch:
   push:
     branches:
       - master
+  schedule:
+    - cron: '30 4 * * 1'
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: expressive-shade-master-build
+  cancel-in-progress: false
 
 jobs:
-  build:
-    name: Build Android APK
+  keep-signing-key:
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
+    steps:
+      - name: Refresh persistent debug signing key cache
+        id: signing_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: expressive-shade-ci-debug-signing-v1
+      - name: Check signing key cache
+        run: |
+          if [ -f "$HOME/.android/debug.keystore" ]; then
+            echo "Persistent signing key cache refreshed."
+          else
+            echo "::warning::No signing key cache exists yet; the first successful build will create it."
+          fi
 
+  build:
+    if: github.event_name != 'schedule'
+    name: Build and publish optimized APK
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -31,18 +55,66 @@ jobs:
           flutter-version: '3.50.2'
           cache: true
 
+      # A stable certificate lets Android install later builds over the previous one.
+      # The private key stays in the Actions cache and is not committed or uploaded.
+      - name: Restore persistent debug signing key
+        id: signing_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: expressive-shade-ci-debug-signing-v1
+
+      - name: Create signing key on first build
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -keyalg RSA -keysize 2048 -validity 10000
+          fi
+
+      - name: Save persistent debug signing key
+        if: steps.signing_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: expressive-shade-ci-debug-signing-v1
+
+      - name: Calculate installable build number
+        shell: bash
+        run: |
+          BUILD_NUMBER=$((GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+
       - name: Install dependencies
         working-directory: expressive_shade
         run: flutter pub get
 
-      - name: Build APK
+      # Release compilation enables AOT compilation and release optimizations.
+      # The APK remains debug-labelled and debug-signed for sideload testing.
+      - name: Build optimized APK
         working-directory: expressive_shade
-        run: flutter build apk --debug
+        run: |
+          flutter build apk --release \
+            --build-name=1.1.0 \
+            --build-number="$BUILD_NUMBER"
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/ExpressiveShade-Debug.apk
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - name: Publish APK release
+        uses: softprops/action-gh-release@v2
         with:
-          name: ExpressiveShade-APK
-          path: expressive_shade/build/app/outputs/flutter-apk/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
+          tag_name: v1.1.0-build.${{ github.run_number }}.${{ github.run_attempt }}
+          name: ExpressiveShade Debug 1.1.0 (build ${{ github.run_number }}.${{ github.run_attempt }})
+          draft: false
+          prerelease: true
+          generate_release_notes: true
+          make_latest: false
+          files: expressive_shade/dist/ExpressiveShade-Debug.apk
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

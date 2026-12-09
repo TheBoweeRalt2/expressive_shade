@@ -15,8 +15,7 @@ object ServicePrefs {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, enabled).apply()
     }
 
-    fun isTriggerBallEnabled(context: Context): Boolean =
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_TRIGGER_BALL, true)
+    fun isTriggerBallEnabled(context: Context): Boolean = false
 
     fun setTriggerBallEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_TRIGGER_BALL, enabled).apply()

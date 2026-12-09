@@ -19,12 +19,13 @@ import '../services/system_settings_service.dart';
 import '../services/smart_notification_classifier.dart';
 import '../features/lyrics/services/lyrics_sync_service.dart';
 
-class ShadeStateProvider extends ChangeNotifier {
+class ShadeStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   static const MethodChannel _overlayEventsChannel = MethodChannel(
     'com.expressive_shade/overlay_events',
   );
 
   ShadeStateProvider() {
+    WidgetsBinding.instance.addObserver(this);
     _loadSystemMonetColor();
     _initSettingsSync();
     _initHardwareSync();
@@ -350,6 +351,7 @@ class ShadeStateProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _flushSave();
     LyricsSyncService.instance.stop();
     super.dispose();
@@ -442,7 +444,7 @@ class ShadeStateProvider extends ChangeNotifier {
   bool _isServiceEnabled = false;
   bool get isServiceEnabled => _isServiceEnabled;
 
-  bool _isTriggerBallEnabled = true;
+  bool _isTriggerBallEnabled = false;
   bool get isTriggerBallEnabled => _isTriggerBallEnabled;
 
   bool get areCorePermissionsGranted =>
@@ -451,7 +453,7 @@ class ShadeStateProvider extends ChangeNotifier {
 
   Future<void> refreshPermissions() async {
     _permissions = await SystemPermissionsService.checkPermissions();
-    _isTriggerBallEnabled = await SystemPermissionsService.isTriggerBallEnabled();
+    _isTriggerBallEnabled = false;
     if (!areCorePermissionsGranted) {
       _isServiceEnabled = false;
     } else {
@@ -465,8 +467,9 @@ class ShadeStateProvider extends ChangeNotifier {
   }
 
   Future<void> setTriggerBallEnabled(bool enabled) async {
-    _isTriggerBallEnabled = enabled;
-    await SystemPermissionsService.setTriggerBallEnabled(enabled);
+    // The legacy floating shortcut has been retired; the gesture service remains enabled independently.
+    _isTriggerBallEnabled = false;
+    await SystemPermissionsService.setTriggerBallEnabled(false);
     notifyListeners();
   }
 
@@ -486,9 +489,17 @@ class ShadeStateProvider extends ChangeNotifier {
 
   Future<void> _loadSystemMonetColor() async {
     final color = await SystemMonetService.getSystemAccentColor();
-    if (color != null) {
+    if (color != null && color != _systemMonetColor) {
       _systemMonetColor = color;
       notifyListeners();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Wallpaper-derived system colors can change while the app is backgrounded.
+    if (state == AppLifecycleState.resumed) {
+      _loadSystemMonetColor();
     }
   }
 
@@ -737,7 +748,7 @@ class ShadeStateProvider extends ChangeNotifier {
   ThemeMode get themeMode => _themeMode;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
 
-  ThemeSource _themeSource = ThemeSource.preset;
+  ThemeSource _themeSource = ThemeSource.system;
   ThemeSource get themeSource => _themeSource;
 
   ThemePreset _selectedPreset = ThemePreset.presets.firstWhere(

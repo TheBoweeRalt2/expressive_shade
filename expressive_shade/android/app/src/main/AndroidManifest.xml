@@ -27,7 +27,7 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <application
-        android:label="ExpressiveShade"
+        android:label="@string/app_name"
         android:name=".ExpressiveApplication"
         android:icon="@mipmap/ic_launcher">
         <activity

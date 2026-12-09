@@ -66,11 +66,9 @@ class ExpressiveOverlayService : Service() {
 
         // Ensure accessibility service trigger is also connected if running
         ExpressiveAccessibilityService.instance?.setupTopGestureTrigger()
-        ExpressiveAccessibilityService.instance?.setupTriggerBall()
 
         // Also setup fallback overlay trigger if overlay permission is granted
         setupFallbackOverlayTrigger()
-        setupTriggerBall()
 
         return START_STICKY
     }
