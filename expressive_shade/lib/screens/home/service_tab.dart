@@ -30,6 +30,9 @@ class ServiceTab extends StatelessWidget {
     final isWriteSettings = permissions['writeSettings'] ?? false;
     final isDndPolicy = permissions['dndPolicy'] ?? false;
     final isWriteSecure = permissions['writeSecureSettings'] ?? false;
+    final isNearbyDevices = permissions['nearbyDevices'] ?? false;
+    final isPhoneState = permissions['phoneState'] ?? false;
+    final isCamera = permissions['camera'] ?? false;
     final canEnable = state.areCorePermissionsGranted;
 
     return ListView(
@@ -248,6 +251,56 @@ class ServiceTab extends StatelessWidget {
           description: 'Required to toggle DnD and switch Zen Modes (Focus, Normal, Bedtime) directly from the shade.',
           isGranted: isDndPolicy,
           onTap: () => SystemPermissionsService.requestDndPolicyPermission(),
+          state: state,
+          colors: colors,
+        ),
+        const SizedBox(height: 24),
+
+        // Optional hardware permissions for Android 12+ devices
+        Text(
+          'Optional Hardware Permissions',
+          style: state.selectedFont.textStyleBuilder(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: colors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'These permissions improve hardware status and tile behaviour. Tap a row to open ExpressiveShade App info → Permissions, grant the item, then return and tap Refresh Status.',
+          style: state.selectedFont.textStyleBuilder(
+            fontSize: 13,
+            color: colors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        _buildPermissionItem(
+          icon: Icons.bluetooth_rounded,
+          title: 'Nearby Devices (Bluetooth)',
+          description: 'Android 12+ requires this to read Bluetooth power, connection state and paired-device names.',
+          isGranted: isNearbyDevices,
+          onTap: () => SystemPermissionsService.openAppDetailsSettings(),
+          state: state,
+          colors: colors,
+        ),
+        const SizedBox(height: 12),
+        _buildPermissionItem(
+          icon: Icons.phone_android_rounded,
+          title: 'Phone (SIM & Mobile Data Status)',
+          description: 'Allows the app to read carrier information and mobile-data state. It does not grant permission to silently toggle mobile data.',
+          isGranted: isPhoneState,
+          onTap: () => SystemPermissionsService.openAppDetailsSettings(),
+          state: state,
+          colors: colors,
+        ),
+        const SizedBox(height: 12),
+        _buildPermissionItem(
+          icon: Icons.flashlight_on_rounded,
+          title: 'Camera (Flashlight)',
+          description: 'Used only by Android’s flashlight API to switch the torch on or off; ExpressiveShade does not capture photos.',
+          isGranted: isCamera,
+          onTap: () => SystemPermissionsService.openAppDetailsSettings(),
           state: state,
           colors: colors,
         ),
