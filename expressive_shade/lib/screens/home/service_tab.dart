@@ -45,10 +45,41 @@ class ServiceTab extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'ExpressiveShade replaces the stock notification shade by combining an accessibility gesture listener with a hardware-accelerated overlay window.',
+          'ExpressiveShade displays a custom notification shade over Android using an accessibility gesture listener and an overlay window. It does not replace or modify the system UI.',
           style: state.selectedFont.textStyleBuilder(
             fontSize: 14,
             color: colors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: colors.activePill.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: colors.activePill.withValues(alpha: 0.25),
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.info_outline_rounded,
+                size: 20,
+                color: colors.activePill,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Android 16 may block Accessibility, Notification access, and Draw over other apps for APKs installed from a browser or local file. If access is blocked, open Settings → Apps → ExpressiveShade → ⋮ → Allow restricted settings, confirm, then return here and enable the permissions below. Only allow this for an APK you trust.',
+                  style: state.selectedFont.textStyleBuilder(
+                    fontSize: 12,
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 24),
