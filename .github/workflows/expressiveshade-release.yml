@@ -100,7 +100,7 @@ jobs:
         working-directory: expressive_shade
         run: |
           flutter build apk --release \
-            --build-name=1.1.0 \
+            --build-name=1.2.0 \
             --build-number="$BUILD_NUMBER"
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk dist/ExpressiveShade-Debug.apk
@@ -108,8 +108,8 @@ jobs:
       - name: Publish APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0-build.${{ github.run_number }}.${{ github.run_attempt }}
-          name: ExpressiveShade Debug 1.1.0 (build ${{ github.run_number }}.${{ github.run_attempt }})
+          tag_name: v1.2.0-build.${{ github.run_number }}.${{ github.run_attempt }}
+          name: ExpressiveShade Debug 1.2.0 (build ${{ github.run_number }}.${{ github.run_attempt }})
           draft: false
           prerelease: true
           generate_release_notes: true

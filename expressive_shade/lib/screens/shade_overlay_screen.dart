@@ -28,14 +28,7 @@ class _ShadeOverlayScreenState extends State<ShadeOverlayScreen>
   @override
   void initState() {
     super.initState();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: Colors.transparent,
-      systemNavigationBarIconBrightness: Brightness.light,
-    ));
-
+    // This screen is hosted in a TYPE_ACCESSIBILITY_OVERLAY window, not an Activity.
     _animController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 320),

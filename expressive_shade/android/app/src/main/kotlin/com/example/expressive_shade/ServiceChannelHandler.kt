@@ -27,6 +27,7 @@ class ServiceChannelHandler(private val context: Context) : MethodChannel.Method
                 ServicePrefs.setEnabled(context, false)
                 context.stopService(Intent(context, ExpressiveOverlayService::class.java))
                 ExpressiveAccessibilityService.isEnabled = false
+                ExpressiveAccessibilityService.instance?.hideCustomShade()
                 ExpressiveAccessibilityService.instance?.removeTopGestureTrigger()
                 ExpressiveAccessibilityService.instance?.removeTriggerBall()
                 ExpressiveOverlayService.instance?.removeTriggerBall()

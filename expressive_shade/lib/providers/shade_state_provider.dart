@@ -448,7 +448,6 @@ class ShadeStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool get isTriggerBallEnabled => _isTriggerBallEnabled;
 
   bool get areCorePermissionsGranted =>
-      (_permissions['overlay'] ?? false) &&
       (_permissions['accessibility'] ?? false);
 
   Future<void> refreshPermissions() async {

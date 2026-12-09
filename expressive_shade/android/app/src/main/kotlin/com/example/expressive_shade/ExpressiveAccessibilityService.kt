@@ -1,11 +1,9 @@
 package com.example.expressive_shade
 
 import android.accessibilityservice.AccessibilityService
-import android.app.ActivityOptions
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
@@ -15,6 +13,12 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import io.flutter.embedding.android.FlutterView
+import io.flutter.embedding.android.RenderMode
+import io.flutter.embedding.android.TransparencyMode
+import io.flutter.embedding.engine.FlutterEngineCache
+import io.flutter.embedding.engine.renderer.FlutterUiDisplayListener
+import io.flutter.plugin.common.MethodChannel
 
 class ExpressiveAccessibilityService : AccessibilityService() {
     companion object {
@@ -27,7 +31,10 @@ class ExpressiveAccessibilityService : AccessibilityService() {
     private var windowManager: WindowManager? = null
     private var topTriggerView: View? = null
     private var triggerBallView: View? = null
+    private var shadeFlutterView: FlutterView? = null
+    private var shadeControlChannel: MethodChannel? = null
     private var lastTriggerTime = 0L
+
     private var lastDeployTime = 0L
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -54,8 +61,8 @@ class ExpressiveAccessibilityService : AccessibilityService() {
                     WindowManager.LayoutParams.MATCH_PARENT,
                     heightPx,
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
                             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                     PixelFormat.TRANSLUCENT
@@ -64,7 +71,7 @@ class ExpressiveAccessibilityService : AccessibilityService() {
                     x = 0
                     y = 0
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
                     }
                 }
 
@@ -83,33 +90,31 @@ class ExpressiveAccessibilityService : AccessibilityService() {
                                 startX = event.rawX
                                 startY = event.rawY
                                 isSwipeTriggered = false
-                                // Only consume touches originating strictly inside the status bar
-                                if (startY <= heightPx) true else false
+                                // Consume the initial down before SystemUI can claim the gesture.
+                                // Also collapse an already-expanded stock shade.
+                                performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+                                true
                             }
                             MotionEvent.ACTION_MOVE -> {
                                 val dy = event.rawY - startY
                                 val dx = Math.abs(event.rawX - startX)
-                                // Require a deliberate downward pull (at least 32dp / 60px) and distinctly vertical
-                                val minSwipeDistance = (32 * resources.displayMetrics.density).toInt().coerceAtLeast(60)
-                                if (dy > minSwipeDistance && dy > dx * 1.5 && !isSwipeTriggered) {
+                                val minSwipeDistance = (3 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+                                if (dy >= minSwipeDistance && dy > dx * 0.3 && !isSwipeTriggered) {
                                     isSwipeTriggered = true
-                                    val screenWidth = resources.displayMetrics.widthPixels
-                                    val isLeftSwipe = startX < screenWidth / 2
-                                    val target = if (isLeftSwipe) "notifications" else "quick_settings"
-
-                                    // Instantly dismiss any system shade that may have started peek
-                                    performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+                                    val target = if (startX < resources.displayMetrics.widthPixels / 2) {
+                                        "notifications"
+                                    } else {
+                                        "quick_settings"
+                                    }
                                     deployCustomShade(target)
-                                    true
-                                } else {
-                                    true
                                 }
+                                true
                             }
                             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                                 isSwipeTriggered = false
                                 true
                             }
-                            else -> false
+                            else -> true
                         }
                     }
                 }
@@ -274,16 +279,19 @@ class ExpressiveAccessibilityService : AccessibilityService() {
         // accessibility overlay can consume it. Watch only SystemUI window-state changes
         // that identify the expanded notification / Quick Settings panel. No window
         // hierarchy or on-screen text is read.
-        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        ) return
 
-        val packageName = event.packageName?.toString() ?: return
-        if (!packageName.startsWith("com.android.systemui")) return
+        val packageName = event.packageName?.toString()?.lowercase() ?: return
+        if (packageName != "com.android.systemui" && !packageName.endsWith(".systemui")) return
 
-        val className = event.className?.toString()?.lowercase() ?: return
+        val className = event.className?.toString()?.lowercase().orEmpty()
         val isExpandedShade = className.contains("notificationshade") ||
                 className.contains("notificationpanel") ||
                 className.contains("quicksettings") ||
-                className.contains("qspanel")
+                className.contains("qspanel") ||
+                className.contains("statusbarexpanded")
         if (!isExpandedShade) return
 
         val now = System.currentTimeMillis()
@@ -299,63 +307,148 @@ class ExpressiveAccessibilityService : AccessibilityService() {
         }, 90L)
     }
 
+    /**
+     * Render the cached Flutter shade directly in an accessibility overlay window.
+     * This avoids launching a normal Activity, which can remain underneath SystemUI.
+     */
     fun deployCustomShade(target: String) {
-        val now = System.currentTimeMillis()
-        if (now - lastDeployTime < 600) return
-        lastDeployTime = now
+        mainHandler.post {
+            if (!isEnabled) return@post
 
-        val overlayAct = ShadeOverlayActivity.currentInstance
-        if (overlayAct != null && !overlayAct.isFinishing && !overlayAct.isDestroyed) {
-            return
-        }
-
-        isOverlayShowing = true
-
-        val intent = Intent(this, ShadeOverlayActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_NO_ANIMATION
-            putExtra("EXTRA_PANEL_TARGET", target)
-        }
-
-        try {
-            // Android 14 (API 34) and 15 (API 35) Background Activity Launch (BAL) bypass
-            val options = ActivityOptions.makeBasic()
-            if (Build.VERSION.SDK_INT >= 34) {
-                try {
-                    val method = ActivityOptions::class.java.getMethod(
-                        "setPendingIntentBackgroundActivityStartMode",
-                        Int::class.javaPrimitiveType
-                    )
-                    method.invoke(options, 1) // 1 = MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                } catch (_: Exception) {}
+            if (shadeFlutterView != null) {
+                shadeControlChannel?.invokeMethod("onPanelTargetChanged", target)
+                return@post
             }
 
-            val pendingIntent = PendingIntent.getActivity(
-                this,
-                1001,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+            val now = System.currentTimeMillis()
+            if (now - lastDeployTime < 280L) return@post
+
+            val engine = ExpressiveApplication.sharedEngine
+                ?: FlutterEngineCache.getInstance().get(ExpressiveApplication.CACHED_ENGINE_ID)
+            if (engine == null) {
+                android.util.Log.e("ExpressiveShade", "Cached Flutter engine is unavailable.")
+                return@post
+            }
+
+            val view = try {
+                @Suppress("DEPRECATION")
+                FlutterView(this, RenderMode.texture, TransparencyMode.transparent).apply {
+                    setBackgroundColor(Color.TRANSPARENT)
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                }
+            } catch (error: Exception) {
+                android.util.Log.e("ExpressiveShade", "Could not create Flutter shade view.", error)
+                return@post
+            }
+
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                        WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = 0
+                y = 0
+                softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                }
+            }
+
+            val channel = MethodChannel(
+                engine.dartExecutor.binaryMessenger,
+                "com.expressive_shade/overlay_activity"
             )
-            pendingIntent.send(this, 0, null, null, null, null, options.toBundle())
-        } catch (_: Exception) {
-            // Fallback to direct startActivity
+            channel.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "dismissOverlay" -> {
+                        result.success(true)
+                        hideCustomShade()
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+            val firstFrameListener = object : FlutterUiDisplayListener {
+                override fun onFlutterUiDisplayed() {
+                    mainHandler.post {
+                        if (shadeFlutterView === view) {
+                            channel.invokeMethod("onPanelTargetChanged", target)
+                        }
+                    }
+                }
+
+                override fun onFlutterUiNoLongerDisplayed() = Unit
+            }
+            view.addOnFirstFrameRenderedListener(firstFrameListener)
+
             try {
-                startActivity(intent)
-            } catch (e2: Exception) {
-                e2.printStackTrace()
+                val wm = windowManager ?: (getSystemService(Context.WINDOW_SERVICE) as WindowManager)
+                shadeFlutterView = view
+                shadeControlChannel = channel
+                isOverlayShowing = true
+                wm.addView(view, params)
+                view.attachToFlutterEngine(engine)
+                engine.lifecycleChannel.appIsResumed()
+                view.requestFocus()
+                lastDeployTime = now
+            } catch (error: Exception) {
+                android.util.Log.e("ExpressiveShade", "Could not attach the custom shade overlay.", error)
+                channel.setMethodCallHandler(null)
+                try { windowManager?.removeView(view) } catch (_: Exception) {}
+                try { if (view.isAttachedToFlutterEngine) view.detachFromFlutterEngine() } catch (_: Exception) {}
+                shadeFlutterView = null
+                shadeControlChannel = null
                 isOverlayShowing = false
             }
         }
     }
 
+    /** Hide the custom window without stopping the foreground/accessibility service. */
+    fun hideCustomShade() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { hideCustomShade() }
+            return
+        }
+
+        val view = shadeFlutterView ?: return
+        val engine = shadeFlutterEngineOrCached()
+        shadeFlutterView = null
+        shadeControlChannel?.setMethodCallHandler(null)
+        shadeControlChannel = null
+        isOverlayShowing = false
+
+        try { engine?.lifecycleChannel?.appIsPaused() } catch (_: Exception) {}
+        try {
+            windowManager?.removeView(view)
+        } catch (_: Exception) {
+            try { windowManager?.removeViewImmediate(view) } catch (_: Exception) {}
+        }
+        try {
+            if (view.isAttachedToFlutterEngine) view.detachFromFlutterEngine()
+        } catch (_: Exception) {}
+    }
+
+    private fun shadeFlutterEngineOrCached() =
+        ExpressiveApplication.sharedEngine
+            ?: FlutterEngineCache.getInstance().get(ExpressiveApplication.CACHED_ENGINE_ID)
+
     override fun onInterrupt() {}
 
     override fun onDestroy() {
-        super.onDestroy()
+        hideCustomShade()
         removeTopGestureTrigger()
         removeTriggerBall()
         instance = null
         isOverlayShowing = false
+        super.onDestroy()
     }
 }

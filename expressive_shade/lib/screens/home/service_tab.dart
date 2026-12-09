@@ -48,7 +48,7 @@ class ServiceTab extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'ExpressiveShade displays a custom notification shade over Android using an accessibility gesture listener and an overlay window. It does not replace or modify the system UI.',
+          'ExpressiveShade catches the top-edge swipe through its Accessibility Service and draws the custom panel in a full-screen accessibility overlay above the stock panel. Android still controls protected system actions, and a few OEM firmwares may limit gesture interception.',
           style: state.selectedFont.textStyleBuilder(
             fontSize: 14,
             color: colors.textSecondary,
@@ -176,7 +176,7 @@ class ServiceTab extends StatelessWidget {
 
         // Section Title: Required Permissions
         Text(
-          'Required Permissions',
+          'Gesture & Overlay Permissions',
           style: state.selectedFont.textStyleBuilder(
             fontSize: 18,
             fontWeight: FontWeight.w600,
@@ -188,8 +188,8 @@ class ServiceTab extends StatelessWidget {
         // 1. Overlay Permission Card
         _buildPermissionItem(
           icon: Icons.layers_rounded,
-          title: 'Draw Over Other Apps',
-          description: 'Allows displaying the custom Material 3 Expressive shade above all apps and system UI.',
+          title: 'Draw Over Other Apps (Optional)',
+          description: 'Used only by the fallback trigger on devices where the Accessibility Service cannot intercept the top-edge gesture. The custom shade itself uses an accessibility overlay.',
           isGranted: isOverlay,
           onTap: () => SystemPermissionsService.requestOverlayPermission(),
           state: state,
@@ -201,7 +201,7 @@ class ServiceTab extends StatelessWidget {
         _buildPermissionItem(
           icon: Icons.accessibility_new_rounded,
           title: 'Accessibility Gesture Service',
-          description: 'Detects top status bar pull-down gestures to deploy ExpressiveShade. On Android 13+ sideloaded installs, open App info → ⋮ → Allow restricted settings if Android blocks Accessibility access, then return here and refresh.',
+          description: 'Intercepts the top-edge pull-down and displays the custom shade directly above the stock panel. On Android 13+ sideloaded installs, allow restricted settings if Android blocks Accessibility access.',
           isGranted: isAccessibility,
           onTap: () => SystemPermissionsService.requestAccessibilityPermission(),
           state: state,
