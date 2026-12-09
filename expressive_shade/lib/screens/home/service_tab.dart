@@ -233,7 +233,7 @@ class ServiceTab extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Modern Android strictly locks Airplane Mode, Battery Saver, Mobile Hotspot, and Night Light behind system-level permissions. You can unlock 100% silent 1-tap toggling using Shizuku or a one-time ADB command.',
+          'Some advanced tiles use protected Android settings. WRITE_SECURE_SETTINGS may enable direct changes for selected settings, but it does not grant system-only privileges; Wi-Fi, mobile data, and hotspot controls can still open Android's own panels depending on Android and the device firmware.',
           style: state.selectedFont.textStyleBuilder(
             fontSize: 13,
             color: colors.textSecondary,
@@ -765,8 +765,8 @@ class ServiceTab extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       isGranted
-                          ? 'All Quick Settings tiles (Hotspot, Airplane, Battery Saver, Night Light) can now toggle silently.'
-                          : 'Without this, tapping Airplane Mode, Hotspot, or Battery Saver opens their respective system setting panels instead of direct silent toggling.',
+                          ? 'Some secure-settings-based tiles may now change directly when the T Phone firmware permits it. Wi-Fi, mobile data, and hotspot can still require Android's own controls.'
+                          : 'Without this, more protected tiles will fall back to Android's settings panels. Even with it, Android can restrict system-only actions.',
                       style: state.selectedFont.textStyleBuilder(
                         fontSize: 12,
                         color: colors.textSecondary,
