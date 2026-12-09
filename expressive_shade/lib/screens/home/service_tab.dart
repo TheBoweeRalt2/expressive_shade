@@ -317,7 +317,7 @@ class ServiceTab extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Some advanced tiles use protected Android settings. WRITE_SECURE_SETTINGS may enable direct changes for selected settings, but it does not grant system-only privileges; Wi-Fi, mobile data, and hotspot controls can still open Android's own panels depending on Android and the device firmware.',
+          "Some advanced tiles use protected Android settings. WRITE_SECURE_SETTINGS may enable direct changes for selected settings, but it does not grant system-only privileges; Wi-Fi, mobile data, and hotspot controls can still open Android's own panels depending on Android and the device firmware.",
           style: state.selectedFont.textStyleBuilder(
             fontSize: 13,
             color: colors.textSecondary,
@@ -849,8 +849,8 @@ class ServiceTab extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       isGranted
-                          ? 'Some secure-settings-based tiles may now change directly when the T Phone firmware permits it. Wi-Fi, mobile data, and hotspot can still require Android's own controls.'
-                          : 'Without this, more protected tiles will fall back to Android's settings panels. Even with it, Android can restrict system-only actions.',
+                          ? "Some secure-settings-based tiles may now change directly when the T Phone firmware permits it. Wi-Fi, mobile data, and hotspot can still require Android's own controls."
+                          : "Without this, more protected tiles will fall back to Android's settings panels. Even with it, Android can restrict system-only actions.",
                       style: state.selectedFont.textStyleBuilder(
                         fontSize: 12,
                         color: colors.textSecondary,
