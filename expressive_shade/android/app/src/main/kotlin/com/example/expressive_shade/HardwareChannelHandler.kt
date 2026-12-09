@@ -207,8 +207,9 @@ class HardwareChannelHandler(
                     }
 
                     if (!disabled) {
-                        // Open bluetooth settings or quick panel if programmatic disable is blocked
-                        SettingsLauncher.startQuietly(context, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                        // Android 13+ blocks third-party BluetoothAdapter.disable().
+                        // Open the system Bluetooth panel so the user can finish the action.
+                        SettingsLauncher.startQuietly(context, bluetoothIntent())
                     }
                     onStateChanged()
                     result.success(disabled)
@@ -592,12 +593,34 @@ class HardwareChannelHandler(
             val telManager = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
             val isEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) telManager.isDataEnabled else false
             val target = if (isEnabled) 0 else 1
-            Settings.Global.putInt(context.contentResolver, "mobile_data", target)
-            onStateChanged()
-            result.success(target == 1)
+
+            // Direct writes to the protected mobile_data setting are only available
+            // to privileged/ADB-authorized installs. Verify the write before reporting success.
+            val changed = Settings.Global.putInt(context.contentResolver, "mobile_data", target)
+            if (changed) {
+                onStateChanged()
+                result.success(target == 1)
+            } else {
+                openMobileDataPanel(result)
+            }
         } catch (_: Exception) {
-            result.success(null)
+            // On regular Android 10+ apps, use the system Internet panel instead.
+            openMobileDataPanel(result)
         }
+    }
+
+    private fun openMobileDataPanel(result: MethodChannel.Result) {
+        open(
+            result,
+            {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
+                } else {
+                    Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)
+                }
+            },
+            { Intent(Settings.ACTION_WIRELESS_SETTINGS) }
+        )
     }
 
     private fun toggleDataSaver(result: MethodChannel.Result) {
