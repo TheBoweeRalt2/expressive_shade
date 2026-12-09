@@ -597,7 +597,8 @@ class HardwareChannelHandler(
             // Direct writes to the protected mobile_data setting are only available
             // to privileged/ADB-authorized installs. Verify the write before reporting success.
             val changed = Settings.Global.putInt(context.contentResolver, "mobile_data", target)
-            if (changed) {
+            val actualState = telManager.isDataEnabled
+            if (changed && actualState == (target == 1)) {
                 onStateChanged()
                 result.success(target == 1)
             } else {
