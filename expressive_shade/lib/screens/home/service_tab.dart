@@ -167,7 +167,7 @@ class ServiceTab extends StatelessWidget {
         _buildPermissionItem(
           icon: Icons.accessibility_new_rounded,
           title: 'Accessibility Gesture Service',
-          description: 'Detects top status bar pull-down gestures to deploy ExpressiveShade smoothly.',
+          description: 'Detects top status bar pull-down gestures to deploy ExpressiveShade. On Android 13+ sideloaded installs, open App info → ⋮ → Allow restricted settings if Android blocks Accessibility access, then return here and refresh.',
           isGranted: isAccessibility,
           onTap: () => SystemPermissionsService.requestAccessibilityPermission(),
           state: state,
