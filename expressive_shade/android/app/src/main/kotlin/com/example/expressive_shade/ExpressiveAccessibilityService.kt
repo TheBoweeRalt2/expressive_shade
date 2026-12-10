@@ -32,6 +32,7 @@ class ExpressiveAccessibilityService : AccessibilityService() {
     private var topTriggerView: View? = null
     private var triggerBallView: View? = null
     private var shadeFlutterView: FlutterView? = null
+    private var shadeWindowLayoutParams: WindowManager.LayoutParams? = null
     private var shadeControlChannel: MethodChannel? = null
     private var lastTriggerTime = 0L
 
@@ -61,7 +62,8 @@ class ExpressiveAccessibilityService : AccessibilityService() {
                     WindowManager.LayoutParams.MATCH_PARENT,
                     heightPx,
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
                             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -90,27 +92,43 @@ class ExpressiveAccessibilityService : AccessibilityService() {
                                 startX = event.rawX
                                 startY = event.rawY
                                 isSwipeTriggered = false
-                                // Consume the initial down before SystemUI can claim the gesture.
-                                // Also collapse an already-expanded stock shade.
+                                // Consume the first status-bar touch so SystemUI cannot take
+                                // over the same pointer stream. Collapse any existing peek,
+                                // then wait for the downward movement.
                                 performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
                                 true
                             }
                             MotionEvent.ACTION_MOVE -> {
                                 val dy = event.rawY - startY
                                 val dx = Math.abs(event.rawX - startX)
-                                val minSwipeDistance = (3 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
-                                if (dy >= minSwipeDistance && dy > dx * 0.3 && !isSwipeTriggered) {
+                                val minSwipeDistance = 5f * resources.displayMetrics.density
+                                if (!isSwipeTriggered &&
+                                    dy >= minSwipeDistance &&
+                                    dy > dx * 0.3f
+                                ) {
                                     isSwipeTriggered = true
-                                    val target = if (startX < resources.displayMetrics.widthPixels / 2) {
-                                        "notifications"
-                                    } else {
-                                        "quick_settings"
-                                    }
-                                    deployCustomShade(target)
+                                    // One consistent shade from every horizontal start position.
+                                    performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+                                    deployCustomShade("quick_settings")
                                 }
                                 true
                             }
-                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            MotionEvent.ACTION_UP -> {
+                                val dy = event.rawY - startY
+                                val dx = Math.abs(event.rawX - startX)
+                                val flickThreshold = 8f * resources.displayMetrics.density
+                                if (!isSwipeTriggered &&
+                                    dy >= flickThreshold &&
+                                    dy > dx * 0.3f
+                                ) {
+                                    isSwipeTriggered = true
+                                    performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+                                    deployCustomShade("quick_settings")
+                                }
+                                isSwipeTriggered = false
+                                true
+                            }
+                            MotionEvent.ACTION_CANCEL -> {
                                 isSwipeTriggered = false
                                 true
                             }
@@ -280,7 +298,8 @@ class ExpressiveAccessibilityService : AccessibilityService() {
         // that identify the expanded notification / Quick Settings panel. No window
         // hierarchy or on-screen text is read.
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
+            event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED &&
+            event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
         ) return
 
         val packageName = event.packageName?.toString()?.lowercase() ?: return
@@ -289,9 +308,12 @@ class ExpressiveAccessibilityService : AccessibilityService() {
         val className = event.className?.toString()?.lowercase().orEmpty()
         val isExpandedShade = className.contains("notificationshade") ||
                 className.contains("notificationpanel") ||
+                className.contains("notificationpanelview") ||
+                className.contains("notificationshadewindow") ||
                 className.contains("quicksettings") ||
                 className.contains("qspanel") ||
-                className.contains("statusbarexpanded")
+                className.contains("statusbarexpanded") ||
+                className.contains("shadewindowview")
         if (!isExpandedShade) return
 
         val now = System.currentTimeMillis()
@@ -373,6 +395,11 @@ class ExpressiveAccessibilityService : AccessibilityService() {
                         result.success(true)
                         hideCustomShade()
                     }
+                    "setBackdropBlur" -> {
+                        val radiusDp = call.argument<Double>("radiusDp") ?: 0.0
+                        setShadeBackdropBlur(radiusDp.toFloat())
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -393,6 +420,7 @@ class ExpressiveAccessibilityService : AccessibilityService() {
             try {
                 val wm = windowManager ?: (getSystemService(Context.WINDOW_SERVICE) as WindowManager)
                 shadeFlutterView = view
+                shadeWindowLayoutParams = params
                 shadeControlChannel = channel
                 isOverlayShowing = true
                 wm.addView(view, params)
@@ -406,8 +434,43 @@ class ExpressiveAccessibilityService : AccessibilityService() {
                 try { windowManager?.removeView(view) } catch (_: Exception) {}
                 try { if (view.isAttachedToFlutterEngine) view.detachFromFlutterEngine() } catch (_: Exception) {}
                 shadeFlutterView = null
+                shadeWindowLayoutParams = null
                 shadeControlChannel = null
                 isOverlayShowing = false
+            }
+        }
+    }
+
+    /**
+     * Apply Android's native cross-window blur behind the accessibility overlay.
+     * Flutter BackdropFilter cannot sample pixels from another app's window.
+     */
+    fun setShadeBackdropBlur(radiusDp: Float) {
+        mainHandler.post {
+            val view = shadeFlutterView ?: return@post
+            val params = shadeWindowLayoutParams ?: return@post
+            val wm = windowManager ?: (getSystemService(Context.WINDOW_SERVICE) as WindowManager)
+            val radiusPx = if (
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                wm.isCrossWindowBlurEnabled
+            ) {
+                (radiusDp.coerceIn(0f, 40f) * resources.displayMetrics.density).toInt()
+            } else {
+                0
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (radiusPx > 0) {
+                    params.flags = params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                    params.setBlurBehindRadius(radiusPx)
+                } else {
+                    params.flags = params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+                    params.setBlurBehindRadius(0)
+                }
+                try {
+                    wm.updateViewLayout(view, params)
+                } catch (error: Exception) {
+                    android.util.Log.w("ExpressiveShade", "Unable to update cross-window blur.", error)
+                }
             }
         }
     }
@@ -422,6 +485,7 @@ class ExpressiveAccessibilityService : AccessibilityService() {
         val view = shadeFlutterView ?: return
         val engine = shadeFlutterEngineOrCached()
         shadeFlutterView = null
+        shadeWindowLayoutParams = null
         shadeControlChannel?.setMethodCallHandler(null)
         shadeControlChannel = null
         isOverlayShowing = false

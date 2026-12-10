@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 — Navigation-safe gestures and native frosted glass
+
+- Removed the full-width bottom drag/tap catcher so Android's bottom Home, Recents, and Back gestures are not swallowed by the custom panel's 24px hit target.
+- Aligned the top-edge trigger with QuickSettings behavior: non-focusable, full-width interception, a deliberate downward threshold, and a quick-flick finger-up fallback. Any horizontal start position opens the same custom shade.
+- Expanded the SystemUI metadata fallback to include window-content-change events and additional explicit shade panel class names without enabling accessibility window-content reading.
+- Added Android 12+ native cross-window blur behind the accessibility shade. The effect gracefully turns off when the device/OEM disables cross-window blur.
+- Added global Frosted Glass and Surface Tint controls for System Monet, Preset, and Custom palettes.
+- Fixed persistence of custom background blur and opacity values.
+
+
 ## 1.2.0 — Direct accessibility shade overlay
 
 - Replaced the ordinary Activity-based shade launch with a full-screen Flutter view hosted directly in a `TYPE_ACCESSIBILITY_OVERLAY` window from the Accessibility Service.

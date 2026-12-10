@@ -1,4 +1,3 @@
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +22,7 @@ class _ShadeOverlayScreenState extends State<ShadeOverlayScreen>
   late Animation<Offset> _slideAnimation;
   late Animation<double> _fadeAnimation;
   bool _isDismissing = false;
+  double? _lastNativeBlurRadius;
   static const MethodChannel _overlayChannel = MethodChannel('com.expressive_shade/overlay_activity');
 
   @override
@@ -172,9 +172,24 @@ class _ShadeOverlayScreenState extends State<ShadeOverlayScreen>
       systemMonetColor: state.systemMonetColor,
     );
 
-    final bgBlur = state.themeSource == ThemeSource.custom
-        ? state.customTheme.backgroundBlur
-        : 0.0;
+    final bgBlur = state.customTheme.backgroundBlur.clamp(0.0, 40.0).toDouble();
+    final panelBackground = state.themeSource == ThemeSource.custom
+        ? themeColors.background
+        : themeColors.background.withValues(
+            alpha: state.customTheme.backgroundOpacity.clamp(0.15, 1.0),
+          );
+
+    if (_lastNativeBlurRadius == null ||
+        (_lastNativeBlurRadius! - bgBlur).abs() >= 0.5) {
+      _lastNativeBlurRadius = bgBlur;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _overlayChannel.invokeMethod<void>(
+          'setBackdropBlur',
+          <String, Object>{'radiusDp': bgBlur},
+        );
+      });
+    }
 
     return PopScope(
       canPop: false,
@@ -203,94 +218,21 @@ class _ShadeOverlayScreenState extends State<ShadeOverlayScreen>
               position: _slideAnimation,
               child: ClipRRect(
                 borderRadius: const BorderRadius.vertical(bottom: Radius.circular(36)),
-                child: bgBlur > 0
-                    ? BackdropFilter(
-                        filter: ui.ImageFilter.blur(sigmaX: bgBlur, sigmaY: bgBlur),
-                        child: Container(
-                          width: double.infinity,
-                          height: double.infinity,
-                          color: themeColors.background,
-                          child: Stack(
-                            children: [
-                              // Full-Height Interactive Shade Canvas
-                              Positioned.fill(
-                                child: RepaintBoundary(
-                                  child: InteractiveShadeCanvas(
-                                    colors: themeColors,
-                                    onDismissAndExecute: _dismissOverlayAndExecute,
-                                    onDragShadeUpdate: _handleShadeDragUpdate,
-                                    onDragShadeEnd: _handleShadeDragEnd,
-                                  ),
-                                ),
-                              ),
-                              // Bottom drag gesture area (Indicator hidden as requested)
-                              Positioned(
-                                bottom: 0,
-                                left: 0,
-                                right: 0,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.translucent,
-                                  onTap: _dismissOverlay,
-                                  onVerticalDragUpdate: (details) {
-                                    _handleShadeDragUpdate(details.delta.dy);
-                                  },
-                                  onVerticalDragEnd: (details) {
-                                    final velocity = details.primaryVelocity ?? 0;
-                                    _handleShadeDragEnd(velocity);
-                                  },
-                                  child: Container(
-                                    width: double.infinity,
-                                    height: 24,
-                                    color: Colors.transparent,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    : Container(
-                        width: double.infinity,
-                        height: double.infinity,
-                        color: themeColors.background,
-                        child: Stack(
-                          children: [
-                            // Full-Height Interactive Shade Canvas
-                            Positioned.fill(
-                              child: RepaintBoundary(
-                                child: InteractiveShadeCanvas(
-                                  colors: themeColors,
-                                  onDismissAndExecute: _dismissOverlayAndExecute,
-                                  onDragShadeUpdate: _handleShadeDragUpdate,
-                                  onDragShadeEnd: _handleShadeDragEnd,
-                                ),
-                              ),
-                            ),
-                            // Bottom drag gesture area (Indicator hidden as requested)
-                            Positioned(
-                              bottom: 0,
-                              left: 0,
-                              right: 0,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.translucent,
-                                onTap: _dismissOverlay,
-                                onVerticalDragUpdate: (details) {
-                                  _handleShadeDragUpdate(details.delta.dy);
-                                },
-                                onVerticalDragEnd: (details) {
-                                  final velocity = details.primaryVelocity ?? 0;
-                                  _handleShadeDragEnd(velocity);
-                                },
-                                child: Container(
-                                  width: double.infinity,
-                                  height: 24,
-                                  color: Colors.transparent,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                child: Container(
+                  width: double.infinity,
+                  height: double.infinity,
+                  color: panelBackground,
+                  // Keep the bottom system-navigation zone free for Home / Recents / Back.
+                  child: RepaintBoundary(
+                    child: InteractiveShadeCanvas(
+                      colors: themeColors,
+                      onDismissAndExecute: _dismissOverlayAndExecute,
+                      onDragShadeUpdate: _handleShadeDragUpdate,
+                      onDragShadeEnd: _handleShadeDragEnd,
+                    ),
+                  ),
+                ),
+              ),
               ),
             ),
           ],

@@ -154,6 +154,10 @@ class ShadeStateProvider extends ChangeNotifier with WidgetsBindingObserver {
         cardOpacity: (s['customTheme_cardOpacity'] as num?)?.toDouble() ?? 1.0,
         blurIntensity:
             (s['customTheme_blurIntensity'] as num?)?.toDouble() ?? 0.0,
+        backgroundOpacity:
+            (s['customTheme_backgroundOpacity'] as num?)?.toDouble() ?? 1.0,
+        backgroundBlur:
+            (s['customTheme_backgroundBlur'] as num?)?.toDouble() ?? 0.0,
         customBackground: s['customTheme_customBackground'] != null
             ? Color((s['customTheme_customBackground'] as num).toInt())
             : null,
@@ -308,6 +312,8 @@ class ShadeStateProvider extends ChangeNotifier with WidgetsBindingObserver {
       map['customTheme_isAmoled'] = _customTheme.isAmoled;
       map['customTheme_cardOpacity'] = _customTheme.cardOpacity;
       map['customTheme_blurIntensity'] = _customTheme.blurIntensity;
+      map['customTheme_backgroundOpacity'] = _customTheme.backgroundOpacity;
+      map['customTheme_backgroundBlur'] = _customTheme.backgroundBlur;
       if (_customTheme.customBackground != null) {
         map['customTheme_customBackground'] =
             _customTheme.customBackground!.toARGB32();
@@ -969,6 +975,29 @@ class ShadeStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     _customTheme = custom;
     _themeSource = ThemeSource.custom;
     _scheduleSave({'customTheme', 'themeSource'});
+    notifyListeners();
+  }
+
+  /// Update the panel's glass blur without changing the selected palette.
+  void setShadeBackdropBlur(double value) {
+    final blur = value.clamp(0.0, 40.0).toDouble();
+    final opacity = blur > 0 && _customTheme.backgroundOpacity >= 0.98
+        ? 0.82
+        : _customTheme.backgroundOpacity;
+    _customTheme = _customTheme.copyWith(
+      backgroundBlur: blur,
+      backgroundOpacity: opacity,
+    );
+    _scheduleSave({'customTheme'});
+    notifyListeners();
+  }
+
+  /// Adjust the tint over the native blurred backdrop for every palette.
+  void setShadeBackgroundOpacity(double value) {
+    _customTheme = _customTheme.copyWith(
+      backgroundOpacity: value.clamp(0.15, 1.0).toDouble(),
+    );
+    _scheduleSave({'customTheme'});
     notifyListeners();
   }
 

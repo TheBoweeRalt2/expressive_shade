@@ -808,7 +808,7 @@ class _CustomThemeBuilderSheetState extends State<CustomThemeBuilderSheet> {
                     ),
                   ),
                   Text(
-                    _backgroundBlur == 0 ? 'Off' : '${_backgroundBlur.toInt()}px',
+                    _backgroundBlur == 0 ? 'Off' : '${_backgroundBlur.toInt()} dp',
                     style: state.selectedFont.textStyleBuilder(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,

@@ -2,11 +2,6 @@ name: ExpressiveShade Debug APK
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - master
-  schedule:
-    - cron: '30 4 * * 1'
 
 permissions:
   contents: write

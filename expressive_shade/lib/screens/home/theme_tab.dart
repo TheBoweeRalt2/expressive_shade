@@ -232,6 +232,113 @@ class ThemeTab extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(height: 24),
+
+        // Material You / M3 Expressive surface effects, available for every palette.
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: colors.activePill.withValues(alpha: 0.25),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.blur_on_rounded, color: colors.activePill, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Frosted Glass & Transparency',
+                      style: state.selectedFont.textStyleBuilder(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Native Android cross-window blur behind the shade. Works on Android 12+ when the device allows background blur; lower tint opacity reveals more of the app underneath.',
+                style: state.selectedFont.textStyleBuilder(
+                  fontSize: 12,
+                  color: colors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'BACKGROUND BLUR',
+                    style: state.selectedFont.textStyleBuilder(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  Text(
+                    state.customTheme.backgroundBlur <= 0
+                        ? 'Off'
+                        : '${state.customTheme.backgroundBlur.toStringAsFixed(0)} dp',
+                    style: state.selectedFont.textStyleBuilder(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: colors.activePill,
+                    ),
+                  ),
+                ],
+              ),
+              Slider(
+                value: state.customTheme.backgroundBlur.clamp(0.0, 40.0).toDouble(),
+                min: 0,
+                max: 40,
+                divisions: 40,
+                activeColor: colors.activePill,
+                inactiveColor: colors.inactivePill.withValues(alpha: 0.5),
+                onChanged: state.setShadeBackdropBlur,
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'SURFACE TINT OPACITY',
+                    style: state.selectedFont.textStyleBuilder(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  Text(
+                    '${(state.customTheme.backgroundOpacity * 100).round()}%',
+                    style: state.selectedFont.textStyleBuilder(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: colors.activePill,
+                    ),
+                  ),
+                ],
+              ),
+              Slider(
+                value: state.customTheme.backgroundOpacity.clamp(0.15, 1.0).toDouble(),
+                min: 0.15,
+                max: 1.0,
+                divisions: 17,
+                activeColor: colors.activePill,
+                inactiveColor: colors.inactivePill.withValues(alpha: 0.5),
+                onChanged: state.setShadeBackgroundOpacity,
+              ),
+            ],
+          ),
+        ),
+
         const SizedBox(height: 28),
 
         Text(
