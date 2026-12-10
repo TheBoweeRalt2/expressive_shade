@@ -233,7 +233,6 @@ class _ShadeOverlayScreenState extends State<ShadeOverlayScreen>
                   ),
                 ),
               ),
-              ),
             ),
           ],
         ),
