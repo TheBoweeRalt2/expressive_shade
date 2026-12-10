@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ExpressiveShade Debug</string>
-    <string name="accessibility_service_description">ExpressiveShade intercepts the top-edge gesture and displays a custom Material 3 shade in an accessibility overlay. It does not read other apps' screen text.</string>
+    <string name="accessibility_service_description">ExpressiveShade detects the top edge pull down gesture and displays a custom shade in an accessibility overlay.</string>
 </resources>
